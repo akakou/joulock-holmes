@@ -23,8 +23,8 @@ def analyze(output, *, trace_processor='trace_processor_shell'):
     if len(markers) != 1:
         raise ValueError('Expected exactly one CLOCK_BOOTTIME measurement marker')
     pid, start, end, iterations = map(int, markers[0])
-    if pid <= 0 or end <= start or iterations != 1:
-        raise ValueError('Expected one iteration with a positive PID and duration')
+    if pid <= 0 or end <= start or iterations < 1:
+        raise ValueError('Expected positive iterations, PID, and duration')
     query = f"""INCLUDE PERFETTO MODULE wattson.aggregation;
 CREATE PERFETTO TABLE sync_window AS
 SELECT 0 AS period_id, {start} + ts - clock_value AS ts, {end - start} AS dur
@@ -88,7 +88,7 @@ def measure(output, command, *, serial=None, model=None, config=None, trace_proc
     @(adb) shell perfetto --txt -c - @(f'--detach={session}') -o @(remote_trace) < @(str(output / 'wattson.cfg'))
     try:
         runner = Path(__file__).resolve().parent.parent / 'sync-run/run.xsh'
-        benchmark = ![@error_ignore xonsh -DXONSH_SUBPROC_CMD_RAISE_ERROR=False @(str(runner)) @(command) 2>&1]
+        benchmark = ![@error_ignore xonsh -DXONSH_SUBPROC_CMD_RAISE_ERROR=False @(str(runner)) --yes @(command) 2>&1]
         (output / 'sync-run.log').write_text(benchmark.out)
         if benchmark_log.is_file():
             (output / 'benchmark.log').write_bytes(benchmark_log.read_bytes())
